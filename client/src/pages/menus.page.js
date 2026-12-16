@@ -3,6 +3,7 @@ import SeoHeadComponent from "@/components/_shared/seo/seo-head.component";
 import MenusPageComponent from "@/components/menus/menus.page.component";
 import { buildStaticPageProps } from "@/_assets/utils/page-props.utils";
 import { GlobalContext } from "@/contexts/global.context";
+import usePublicMenus from "@/contexts/use-public-menus";
 import GustoPrintComponent, {
   useGustoPrintMode,
 } from "@/components/_shared/gusto-print/gusto-print.component";
@@ -10,10 +11,14 @@ import GustoPrintComponent, {
 export default function MenusPage({ seoRestaurantData = null }) {
   const { restaurantContext } = useContext(GlobalContext);
   const { printMode, autoPrint } = useGustoPrintMode();
+  const { menus, loading: menusLoading, error: menusError } = usePublicMenus();
   const restaurantData = restaurantContext.restaurantData || seoRestaurantData;
   const menuContent = (
     <MenusPageComponent
       initialRestaurantData={seoRestaurantData}
+      menus={menus}
+      menusLoading={menusLoading}
+      menusError={menusError}
       printMode={printMode}
     />
   );
@@ -41,8 +46,9 @@ export default function MenusPage({ seoRestaurantData = null }) {
         <GustoPrintComponent
           autoPrint={autoPrint}
           restaurant={restaurantData}
-          dataLoading={restaurantContext.dataLoading && !seoRestaurantData}
-          dataError={restaurantContext.dataError && !seoRestaurantData}
+          menus={menus}
+          dataLoading={(restaurantContext.dataLoading && !seoRestaurantData) || menusLoading}
+          dataError={(restaurantContext.dataError && !seoRestaurantData) || menusError}
         >
           {menuContent}
         </GustoPrintComponent>

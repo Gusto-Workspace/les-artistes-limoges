@@ -1,6 +1,7 @@
 import Head from "next/head";
 import { useRouter } from "next/router";
 import { useEffect, useRef } from "react";
+import { getVisibleDishCategories } from "@/_assets/utils/site-display.utils";
 
 const GUSTO_PRINT_PAGE_STYLE = {
   "--gusto-print-page-width": "210mm",
@@ -15,21 +16,20 @@ export function useGustoPrintMode() {
     autoPrint: router.isReady && router.query.autoprint === "1",
   };
 }
-export function hasPrintableMenuContent(restaurant) {
-  // Cette vitrine possède le même contenu éditorial de secours que sa page
-  // publique lorsque les collections Gusto sont vides.
-  return Boolean(restaurant);
+export function hasPrintableMenuContent(restaurant, menus) {
+  return menus.length > 0 || getVisibleDishCategories(restaurant).length > 0;
 }
 export default function GustoPrintComponent({
   autoPrint,
   restaurant,
+  menus,
   dataLoading,
   dataError,
   children,
 }) {
   const triggered = useRef(false);
   const ready = !dataLoading && Boolean(restaurant) && !dataError;
-  const hasContent = ready && hasPrintableMenuContent(restaurant);
+  const hasContent = ready && hasPrintableMenuContent(restaurant, menus);
   useEffect(() => {
     if (!autoPrint || !ready || !hasContent || triggered.current)
       return undefined;

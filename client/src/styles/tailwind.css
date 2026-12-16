@@ -145,6 +145,28 @@
   }
 }
 @media print {
+  .gusto-print-mode .la-menu__offers-grid,
+  .gusto-print-mode [data-print-menu-offer],
+  .gusto-print-mode [data-print-menu-offer] .la-menu__formula-list,
+  .gusto-print-mode [data-print-menu-offer] .la-menu__formula-block {
+    display: block;
+  }
+  .gusto-print-mode .la-menu__offers-grid > * + * {
+    margin-top: 20px;
+  }
+  .gusto-print-mode [data-print-menu-offer] .la-menu__formula-header {
+    break-inside: avoid;
+  }
+  .gusto-print-mode [data-print-menu-offer] .la-menu__formula-header:not(:only-child) {
+    break-after: avoid;
+    margin-bottom: 16px;
+  }
+  .gusto-print-mode [data-print-menu-offer] .la-menu__formula-block + .la-menu__formula-block {
+    margin-top: 16px;
+  }
+  .gusto-print-mode [data-print-menu-offer] [data-print-dish] {
+    margin-top: 6px;
+  }
   html,
   body {
     width: 100%;

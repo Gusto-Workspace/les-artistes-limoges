@@ -2080,13 +2080,6 @@ a {
   align-items: center;
 }
 
-.la-menu__lunch-strip.is-custom .la-menu__formula-row {
-  width: 100%;
-  grid-template-columns: minmax(0, 1fr);
-  justify-items: center;
-  row-gap: 14px;
-}
-
 .la-menu__lunch-strip.is-custom .la-menu__formula-copy,
 .la-menu__lunch-strip.is-custom .la-menu__formula-lines {
   align-items: center;
@@ -2111,12 +2104,6 @@ a {
   align-items: start;
 }
 
-.la-menu__offers-column {
-  display: flex;
-  flex-direction: column;
-  gap: var(--la-menu-offer-gap);
-}
-
 .la-menu__formula-list {
   display: flex;
   flex-direction: column;
@@ -2124,18 +2111,22 @@ a {
   margin-top: 4px;
 }
 
-.la-menu__formula-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(116px, auto);
-  column-gap: 20px;
-  align-items: center;
+.la-menu__formula-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.la-menu__formula-block:not(:last-child) {
   padding-bottom: 14px;
   border-bottom: 1px dashed rgba(197, 155, 85, 0.24);
 }
 
-.la-menu__formula-row:last-child {
-  padding-bottom: 0;
-  border-bottom: 0;
+.la-menu__formula-rate {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 20px;
+  align-items: center;
 }
 
 .la-menu__formula-description {

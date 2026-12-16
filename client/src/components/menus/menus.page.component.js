@@ -1,20 +1,9 @@
 import StaticPhoto from "@/components/_shared/static-photo.component";
 import Image from "next/image";
-import { useContext, useEffect, useState } from "react";
+import { useContext } from "react";
 import { GlobalContext } from "@/contexts/global.context";
 import { buildSiteContactSummary } from "@/_assets/utils/contact.utils";
-import {
-  buildMenuBlocks,
-  getMenuPriceLabel,
-  getMenuTitle,
-  getVisibleMenus,
-  isMenuBlankLine,
-  isMenuSeparatorLabel,
-} from "@/_assets/utils/menu-display.utils";
-import {
-  getVisibleDishCategories,
-  getVisibleMenuCategories,
-} from "@/_assets/utils/site-display.utils";
+import { getVisibleDishCategories } from "@/_assets/utils/site-display.utils";
 import ActionLinkComponent from "@/components/_shared/action-link.component";
 import FooterComponent from "@/components/_shared/footer/footer.component";
 import HeroOrnamentComponent from "@/components/_shared/hero-ornament.component";
@@ -86,45 +75,6 @@ const categoryTabs = [
   },
 ];
 
-const lunchFormulaItems = [
-  {
-    description: "Entrée du jour, plat du jour et dessert du jour",
-    price: "15,10 €",
-  },
-  {
-    description:
-      "Entrée du jour, plat du jour ou plat du jour et dessert du jour",
-    price: "12,50 €",
-  },
-  {
-    description: "Plat du jour",
-    price: "9,90 €",
-  },
-];
-
-const bambinoItems = [
-  {
-    description:
-      "Steak haché ou tenders de poulet, frites, glace, diabolo ou sirop à l’eau.",
-    price: "10,00 €",
-  },
-];
-
-const fallbackMenuOffers = [
-  {
-    id: "menu-formule",
-    title: "Formule déjeuner",
-    subtitle: "Lundi au vendredi hors jours fériés.",
-    items: lunchFormulaItems,
-  },
-  {
-    id: "menu-bambino",
-    title: "Menu bambino",
-    subtitle: "Moins de 8 ans.",
-    items: bambinoItems,
-  },
-];
-
 function slugifyMenuValue(value, fallback = "section") {
   const normalizedValue = String(value || "")
     .normalize("NFD")
@@ -163,248 +113,6 @@ function buildRuntimeCardSections(restaurantData) {
   return apiSections;
 }
 
-function buildMenuOfferItemsFromBlocks(blocks = []) {
-  return blocks
-    .map((block) => {
-      const lines = (block.lines || [])
-        .filter((line) => !isMenuBlankLine(line))
-        .map((line) => ({
-          value: line?.name || line,
-          description: line?.description || "",
-          isSeparator: isMenuSeparatorLabel(line),
-        }));
-
-      const hasReadableLines = lines.some((line) => !line.isSeparator);
-      const showTitle =
-        !block.price &&
-        String(block.title || "").trim() &&
-        block.title !== "Sélection";
-
-      return {
-        id: block.id,
-        title:
-          (!block.price || !hasReadableLines) &&
-          String(block.title || "").trim() &&
-          block.title !== "Sélection"
-            ? block.title
-            : "",
-        lines,
-        price: block.price,
-        hasReadableLines,
-      };
-    })
-    .filter((item) => item.title || item.lines.length || item.price);
-}
-
-function buildMenuOfferLinesFromBlocks(blocks = []) {
-  return blocks.reduce((offerLines, block) => {
-    const lines = (block.lines || [])
-      .filter((line) => !isMenuBlankLine(line))
-      .map((line) => ({
-        value: line?.name || line,
-        description: line?.description || "",
-        isSeparator: isMenuSeparatorLabel(line),
-      }));
-
-    if (!lines.length) {
-      return offerLines;
-    }
-
-    if (offerLines.length) {
-      offerLines.push({
-        value: "et",
-        isSeparator: true,
-      });
-    }
-
-    offerLines.push(...lines);
-
-    return offerLines;
-  }, []);
-}
-
-function buildCustomMenuOfferItems(menu, blocks, fallbackPrice) {
-  const lines = buildMenuOfferLinesFromBlocks(blocks);
-
-  if (!lines.length && !fallbackPrice) {
-    return [];
-  }
-
-  return [
-    {
-      id: `${menu?._id || "menu-offer"}-composition`,
-      title: "",
-      lines,
-      price: fallbackPrice,
-      hasReadableLines: lines.some((line) => !line.isSeparator),
-    },
-  ];
-}
-
-function splitMenuOffersIntoColumns(items = [], columnCount = 2) {
-  return items.reduce(
-    (columns, item, index) => {
-      columns[index % columnCount].push(item);
-      return columns;
-    },
-    Array.from({ length: columnCount }, () => []),
-  );
-}
-
-function useDesktopMenuOffersLayout() {
-  const [isDesktop, setIsDesktop] = useState(false);
-
-  useEffect(() => {
-    const mediaQuery = window.matchMedia("(min-width: 900px)");
-    const updateLayout = () => setIsDesktop(mediaQuery.matches);
-
-    updateLayout();
-    mediaQuery.addEventListener("change", updateLayout);
-
-    return () => mediaQuery.removeEventListener("change", updateLayout);
-  }, []);
-
-  return isDesktop;
-}
-
-function buildRuntimeMenuOffers(restaurantData) {
-  const apiMenus = getVisibleMenus(restaurantData).map((menu, index) => {
-    const blocks = buildMenuBlocks(menu);
-    const fallbackPrice = getMenuPriceLabel(menu);
-    const isCustomMenu = menu?.type === "custom";
-    const items = isCustomMenu
-      ? buildCustomMenuOfferItems(menu, blocks, fallbackPrice)
-      : buildMenuOfferItemsFromBlocks(blocks);
-    const fallbackDescription = String(menu?.description || "").trim();
-
-    return {
-      id: menu?._id || `menu-offer-${index + 1}`,
-      title: getMenuTitle(menu, index),
-      subtitle: fallbackDescription,
-      variant: isCustomMenu ? "custom" : "options",
-      items:
-        items.length > 0 || isCustomMenu
-          ? items
-          : [
-              {
-                id: `${menu?._id || `menu-offer-${index + 1}`}-price`,
-                title: "",
-                lines: fallbackDescription
-                  ? [{ value: fallbackDescription, isSeparator: false }]
-                  : [],
-                price: fallbackPrice,
-                hasReadableLines: Boolean(fallbackDescription),
-              },
-            ],
-    };
-  });
-
-  if (apiMenus.length) {
-    return apiMenus;
-  }
-
-  const apiMenuCategories = getVisibleMenuCategories(restaurantData).map(
-    (category, index) => ({
-      id: category?.id || `menu-category-offer-${index + 1}`,
-      title: category.title,
-      subtitle: category.description,
-      variant: "options",
-      items: [
-        ...(category.items || []),
-        ...(category.subCategories || []).flatMap(
-          (subCategory) => subCategory.items || [],
-        ),
-      ].map((item) => ({
-        id: item.id,
-        title: item.name,
-        lines: item.description
-          ? [{ value: item.description, isSeparator: false }]
-          : [],
-        price: item.price,
-        hasReadableLines: Boolean(item.description),
-      })),
-    }),
-  );
-
-  return apiMenuCategories.length ? apiMenuCategories : fallbackMenuOffers;
-}
-
-function getFormulaItemChoiceLines(item) {
-  const lines = [];
-
-  if (item.title) {
-    lines.push({
-      value: item.title,
-      isSeparator: false,
-      isTitle: true,
-    });
-  }
-
-  if (item.lines?.length) {
-    lines.push(...item.lines);
-  } else if (item.description) {
-    lines.push({
-      value: item.description,
-      isSeparator: false,
-    });
-  }
-
-  return lines.filter((line) => String(line?.value || "").trim());
-}
-
-function mergeSamePriceFormulaItems(items = []) {
-  const priceCounts = items.reduce((counts, item) => {
-    const price = String(item?.price || "").trim();
-
-    if (!price) {
-      return counts;
-    }
-
-    counts.set(price, (counts.get(price) || 0) + 1);
-
-    return counts;
-  }, new Map());
-
-  const groupsByPrice = new Map();
-
-  return items.reduce((mergedItems, item) => {
-    const price = String(item?.price || "").trim();
-
-    if (!price || priceCounts.get(price) <= 1) {
-      mergedItems.push(item);
-      return mergedItems;
-    }
-
-    const choiceLines = getFormulaItemChoiceLines(item);
-    const existingGroup = groupsByPrice.get(price);
-
-    if (existingGroup) {
-      if (existingGroup.lines.length && choiceLines.length) {
-        existingGroup.lines.push({
-          value: "ou",
-          isSeparator: true,
-        });
-      }
-
-      existingGroup.lines.push(...choiceLines);
-      return mergedItems;
-    }
-
-    const nextGroup = {
-      id: `${item.id || "formula"}-same-price-${price}`,
-      title: "",
-      lines: choiceLines,
-      price: item.price,
-      hasReadableLines: choiceLines.some((line) => !line.isSeparator),
-    };
-
-    groupsByPrice.set(price, nextGroup);
-    mergedItems.push(nextGroup);
-
-    return mergedItems;
-  }, []);
-}
-
 function MenuCategoryTab({ item }) {
   return (
     <article className="la-menu__category-link">
@@ -441,26 +149,54 @@ function MenuSectionMarker({ eyebrow, title }) {
   );
 }
 
-function FormulaStrip({ id, title, subtitle, items, variant = "options" }) {
-  const displayItems = mergeSamePriceFormulaItems(items);
-  const isCustom = variant === "custom";
-  const customHeaderPrice = isCustom
-    ? displayItems.find((item) => item.price)?.price
-    : "";
-  const contentItems = isCustom
-    ? displayItems
-        .map((item) => ({
-          ...item,
-          price: "",
-        }))
-        .filter((item) => item.title || item.description || item.lines?.length)
-    : displayItems;
+function FormulaDish({ dish }) {
+  return (
+    <div data-print-dish className="la-menu__formula-copy">
+      {dish.separatorBefore && (
+        <p className="la-menu__formula-separator">{dish.separatorBefore}</p>
+      )}
+      <p className="la-menu__formula-description">
+        {dish.name}{dish.supplement && <small> (+{dish.supplement})</small>}
+        {dish.description && (
+          <span className="block text-[0.85em] opacity-70">{dish.description}</span>
+        )}
+      </p>
+    </div>
+  );
+}
+
+function FormulaBlock({ block }) {
+  const [firstDish, ...otherDishes] = block.dishes;
+
+  return (
+    <section className="la-menu__formula-block">
+      <div className="la-menu__formula-lines" data-print-category-first-chunk>
+        <div className={block.price ? "la-menu__formula-rate" : undefined}>
+          <div className="la-menu__formula-copy">
+            <h3 data-print-category-title className="la-menu__formula-item-title whitespace-pre-line">
+              {block.title}
+            </h3>
+            {block.description && (
+              <p className="la-menu__formula-description">{block.description}</p>
+            )}
+          </div>
+          {block.price && <p className="la-menu__formula-price">{block.price}</p>}
+        </div>
+        {firstDish && <FormulaDish dish={firstDish} />}
+      </div>
+      {otherDishes.map((dish) => <FormulaDish key={dish.id} dish={dish} />)}
+    </section>
+  );
+}
+
+function FormulaStrip({ id, title, description, blocks, price, kind }) {
+  const variant = kind === "single" ? "custom" : "options";
 
   return (
     <article
       id={id}
       className={`la-menu__lunch-strip is-${variant}`}
-      data-print-menu
+      data-print-menu-offer
     >
       <div className="la-menu__formula-header">
         <div data-print-title-price-row>
@@ -468,81 +204,26 @@ function FormulaStrip({ id, title, subtitle, items, variant = "options" }) {
             {title}
           </h2>
 
-          {customHeaderPrice ? (
+          {price ? (
             <p
               className="la-menu__formula-price la-menu__formula-price--header"
               data-print-price
             >
-              {customHeaderPrice}
+              {price}
             </p>
           ) : null}
         </div>
 
-        {subtitle ? (
-          <p className="la-menu__formula-subtitle">{subtitle}</p>
+        {description ? (
+          <p className="la-menu__formula-subtitle">{description}</p>
         ) : null}
       </div>
 
-      {contentItems.length ? (
+      {blocks.length > 0 && (
         <div className="la-menu__formula-list">
-          {contentItems.map((item) => (
-            <div
-              data-print-dish
-              key={
-                item.id ||
-                `${title}-${item.title || item.description}-${item.price}`
-              }
-              className="la-menu__formula-row"
-            >
-              <div className="la-menu__formula-copy">
-                {item.title ? (
-                  <p className="la-menu__formula-item-title">{item.title}</p>
-                ) : null}
-
-                {item.lines?.length ? (
-                  <div className="la-menu__formula-lines">
-                    {item.lines.map((line, lineIndex) =>
-                      line.isSeparator ? (
-                        <p
-                          key={`${item.id || title}-sep-${lineIndex}`}
-                          className="la-menu__formula-separator"
-                        >
-                          {line.value}
-                        </p>
-                      ) : line.isTitle ? (
-                        <p
-                          key={`${item.id || title}-title-line-${lineIndex}`}
-                          className="la-menu__formula-item-title"
-                        >
-                          {line.value}
-                        </p>
-                      ) : (
-                        <p
-                          key={`${item.id || title}-line-${lineIndex}`}
-                          className="la-menu__formula-description"
-                        >
-                          {line.value}
-                          {line.description ? (
-                            <span className="block text-[0.85em] opacity-70">{line.description}</span>
-                          ) : null}
-                        </p>
-                      ),
-                    )}
-                  </div>
-                ) : item.description ? (
-                  <p className="la-menu__formula-description">
-                    {item.description}
-                  </p>
-                ) : null}
-              </div>
-
-              {item.price ? (
-                <p className="la-menu__formula-price">{item.price}</p>
-              ) : null}
-            </div>
-          ))}
+          {blocks.map((block) => <FormulaBlock key={block.id} block={block} />)}
         </div>
-      ) : null}
+      )}
     </article>
   );
 }
@@ -681,27 +362,23 @@ function QualityCard({ item, index }) {
 
 export default function MenusPageComponent({
   initialRestaurantData = null,
+  menus,
+  menusLoading,
+  menusError,
   printMode = false,
 }) {
   const { restaurantContext } = useContext(GlobalContext);
-  const useDesktopOffersLayout = useDesktopMenuOffersLayout();
   const restaurantData =
     restaurantContext?.restaurantData || initialRestaurantData;
   const { address, phone, phoneHref } = buildSiteContactSummary(restaurantData);
   const cardSections = buildRuntimeCardSections(restaurantData);
-  const menuOffers = buildRuntimeMenuOffers(restaurantData);
-  const firstMenuOffer = menuOffers[0] || null;
-  const remainingMenuOffers = menuOffers.slice(1);
-  const menuOfferColumns =
-    !printMode && useDesktopOffersLayout
-      ? splitMenuOffersIntoColumns(menuOffers)
-      : [menuOffers];
+  const Content = printMode ? "div" : "main";
 
   return (
     <div className="la-home la-menu">
       {!printMode ? <NavComponent items={navigationItems} /> : null}
 
-      <main>
+      <Content>
         <section className="la-shell border-b border-[rgba(197,155,85,0.22)] pb-9 tablet:pb-10 desktop:pb-12">
           <div
             className="grid gap-12 min-[1100px]:grid-cols-[0.78fr_1.22fr] min-[1100px]:items-center"
@@ -859,66 +536,22 @@ export default function MenusPageComponent({
 
         <section
           className="la-shell pb-10 pt-1 tablet:pb-12 desktop:pb-14"
-          data-print-menus-section={printMode ? "true" : undefined}
+          data-print-menus-section={printMode && cardSections.length ? "true" : undefined}
         >
-          {printMode ? (
-            <>
-              <div data-print-section-first-chunk>
-                <MenuSectionMarker eyebrow="Formules" title="Les menus" />
-                {firstMenuOffer ? (
-                  <div className="la-menu__offers-grid">
-                    <div className="la-menu__offers-column">
-                      <FormulaStrip
-                        id={firstMenuOffer.id}
-                        title={firstMenuOffer.title}
-                        subtitle={firstMenuOffer.subtitle}
-                        items={firstMenuOffer.items}
-                        variant={firstMenuOffer.variant}
-                      />
-                    </div>
-                  </div>
-                ) : null}
-              </div>
-              {remainingMenuOffers.length ? (
-                <div className="la-menu__offers-grid mt-5">
-                  <div className="la-menu__offers-column">
-                    {remainingMenuOffers.map((item) => (
-                      <FormulaStrip
-                        key={item.id}
-                        id={item.id}
-                        title={item.title}
-                        subtitle={item.subtitle}
-                        items={item.items}
-                        variant={item.variant}
-                      />
-                    ))}
-                  </div>
-                </div>
-              ) : null}
-            </>
-          ) : (
-            <>
-              <MenuSectionMarker eyebrow="Formules" title="Les menus" />
-              <div className="la-menu__offers-grid">
-                {menuOfferColumns.map((column, columnIndex) => (
-                  <div
-                    key={`menu-offer-column-${columnIndex}`}
-                    className="la-menu__offers-column"
-                  >
-                    {column.map((item) => (
-                      <FormulaStrip
-                        key={item.id}
-                        id={item.id}
-                        title={item.title}
-                        subtitle={item.subtitle}
-                        items={item.items}
-                        variant={item.variant}
-                      />
-                    ))}
-                  </div>
-                ))}
-              </div>
-            </>
+          <MenuSectionMarker eyebrow="Formules" title="Les menus" />
+          {menusLoading && <p className="py-8 text-center" role="status">Chargement des menus…</p>}
+          {menusError && (
+            <p className="py-8 text-center" role="status">
+              Les menus sont temporairement indisponibles.
+            </p>
+          )}
+          {!menusLoading && !menusError && menus.length === 0 && (
+            <p className="py-8 text-center">Aucun menu publié pour le moment.</p>
+          )}
+          {menus.length > 0 && (
+            <div className="la-menu__offers-grid">
+              {menus.map((menu) => <FormulaStrip key={menu.id} {...menu} />)}
+            </div>
           )}
         </section>
 
@@ -952,7 +585,7 @@ export default function MenusPageComponent({
             note="Réservation conseillée, notamment le week-end et les soirs de spectacle."
           />
         ) : null}
-      </main>
+      </Content>
 
       {!printMode ? <FooterComponent /> : null}
     </div>
