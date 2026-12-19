@@ -1,0 +1,98 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Régression du formulaire de réservation</title>
+<!-- Servir ce fichier dans public/ d'une copie de test locale.
+     Le restaurant fictif doit proposer 12h15 et 12h30 demain pour 2.
+     Les POST du formulaire sont interceptés, aucune création réelle. -->
+<pre id="result">Test en cours…</pre>
+<iframe title="Formulaire testé" width="1000" height="800"></iframe>
+<script type="module">
+const frame = document.querySelector("iframe");
+const output = document.querySelector("#result");
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+async function until(predicate) {
+  for (let n = 0; n < 250; n++) {
+    if (predicate()) return true;
+    await wait(60);
+  }
+  return false;
+}
+async function run() {
+  if (location.hostname !== "127.0.0.1") throw Error("Recette locale uniquement");
+  const tomorrow = new Date();
+  tomorrow.setDate(tomorrow.getDate()+1);
+  const date = tomorrow.toLocaleDateString("sv-SE");
+  const load = () => { frame.src = "/reservations?reservationDate=" + date; };
+  const button = name => [...frame.contentDocument.querySelectorAll("button")]
+    .find(el => el.textContent.trim() === name);
+  load();
+  if (!await until(() => button("12h15"))) throw Error("Fixture indisponible");
+  button("12h15").click();
+  await wait(100);
+  button("2").click();
+  await wait(500);
+  const repeat = button("12h15")?.getAttribute("aria-pressed") === "true";
+  output.textContent = "Resélection : " + (repeat ? "OK" : "ÉCHEC");
+  if (!repeat) {
+    if (!await until(() => button("3"))) throw Error("Taille indisponible");
+    button("3").click();
+    if (!await until(() => button("2") && button("12h15"))) throw Error("Horaires bloqués");
+    button("2").click();
+    if (!await until(() => button("12h15"))) throw Error("Horaires bloqués");
+    await wait(150);
+    button("12h15").click();
+  }
+  const win = frame.contentWindow;
+  let refused = false;
+  const original = win.fetch.bind(win);
+  win.fetch = async (url, options) => {
+    if (options?.method === "POST") {
+      refused = true;
+      return Response.json({ code:"SLOT_COVER_CAPACITY_EXCEEDED", message:"Créneau complet." }, {status:409});
+    }
+    if (refused && String(url).includes("/public/restaurants/")) {
+      return Response.json({ reservations:[], slotCoverUsage:[{ date, time:"12:15", covers:8 }], serviceCoverUsage:[] });
+    }
+    return original(url, options);
+  };
+  const field = name => win.document.querySelector("input[name="+name+"]");
+  const set = Object.getOwnPropertyDescriptor(win.HTMLInputElement.prototype,"value").set;
+  for (const [name,value] of Object.entries({customerFirstName:"Test",customerLastName:"Fictif",customerEmail:"test@example.invalid",customerPhone:"0600000000"})) {
+    set.call(field(name),value);
+    field(name).dispatchEvent(new win.Event("input",{bubbles:true}));
+  }
+  await wait(100);
+  win.document.querySelector('button[type="submit"]').click();
+  await wait(750);
+  const refreshed = refused && !button("12h15") && button("12h30") &&
+    field("customerFirstName").value === "Test" &&
+    !win.document.querySelector('.la-reservation__choice-chip--time[aria-pressed="true"]');
+  output.textContent += "\nRefus et conservation : " + (refreshed ? "OK" : "ÉCHEC");
+
+  // A late response deliberately ignores the abort signal.
+  let release, previousSignal;
+  const previous = new Promise(resolve => { release = resolve; });
+  win.fetch = async (url, options) => {
+    if (options?.method === "POST") throw Error("POST inattendu");
+    if (String(url).includes("/public/restaurants/")) {
+      if (!previousSignal) {
+        previousSignal = options?.signal;
+        await previous;
+        return Response.json({reservations:[],slotCoverUsage:[],serviceCoverUsage:[]});
+      }
+      return Response.json({ reservations:[], slotCoverUsage:[{ date, time:"12:15", covers:8 }], serviceCoverUsage:[] });
+    }
+    return original(url,options);
+  };
+  const day = win.document.querySelector('.la-reservation__choice-chip--date[aria-pressed=false]');
+  day.click();
+  if (!await until(() => previousSignal)) throw Error("Requête de date absente");
+  button("Demain").click();
+  const ready = await until(() => previousSignal.aborted && button("12h30"));
+  release();
+  await wait(300);
+  const latest = ready && !button("12h15") && button("12h30");
+  output.textContent += "\nRéponse tardive : " + (latest ? "OK" : "ÉCHEC");
+}
+run().catch(error => { output.textContent += "\n" + error.stack; });
+</script>

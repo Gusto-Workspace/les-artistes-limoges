@@ -105,7 +105,13 @@ export default function FormReservationComponent({
       : "05 55 34 12 43";
   const phoneHref = contactByKey.phone?.href || "tel:0555341243";
 
+  const availabilityRequest = useRef(null);
+  const [availabilityFailed, setAvailabilityFailed] = useState(false);
+  const [refreshVersion, setRefreshVersion] = useState(0);
   const fetchReservationsList = useCallback(async () => {
+    availabilityRequest.current?.abort();
+    const request = new AbortController();
+    availabilityRequest.current = request;
     if (!apiBaseUrl || !restaurant?._id) {
       setReservationsList([]);
       setSlotCoverUsage([]);
@@ -115,13 +121,15 @@ export default function FormReservationComponent({
 
     try {
       setReservationsListLoading(true);
+      setAvailabilityFailed(false);
       const dateKey = formatReservationDateForApi(reservationData.reservationDate);
       const query = new URLSearchParams({ from: dateKey, to: dateKey });
       const res = await fetch(
         `${apiBaseUrl}/public/restaurants/${restaurant._id}/reservations?${query.toString()}`,
+        { signal: request.signal },
       );
-      const data = await res.json().catch(() => ({}));
-
+      const data = await res.json();
+      if (request.signal.aborted) return;
       if (!res.ok) {
         throw new Error(
           data?.message || "Impossible de charger les réservations.",
@@ -142,13 +150,16 @@ export default function FormReservationComponent({
       setServiceCoverUsage(nextServiceCoverUsage);
       return nextReservations;
     } catch (fetchError) {
+      if (request.signal.aborted) return;
+      setAvailabilityFailed(true);
+      setError("Impossible de charger les horaires. Veuillez réessayer.");
       console.error("[fetchReservationsList]", fetchError);
       setReservationsList([]);
       setSlotCoverUsage([]);
       setServiceCoverUsage([]);
       return [];
     } finally {
-      setReservationsListLoading(false);
+      if (!request.signal.aborted) setReservationsListLoading(false);
     }
   }, [apiBaseUrl, reservationData.reservationDate, restaurant?._id]);
 
@@ -158,7 +169,8 @@ export default function FormReservationComponent({
 
   useEffect(() => {
     fetchReservationsList();
-  }, [fetchReservationsList]);
+    return () => availabilityRequest.current?.abort();
+  }, [fetchReservationsList, refreshVersion]);
 
   useEffect(() => {
     if (!router.isReady || hasAppliedQueryPrefill) return;
@@ -257,7 +269,7 @@ export default function FormReservationComponent({
   }, [apiBaseUrl, restaurant?._id]);
 
   useEffect(() => {
-    if (!restaurant?._id || !reservationData.reservationDate || dataLoading) {
+    if (!restaurant?._id || !reservationData.reservationDate || dataLoading || availabilityFailed) {
       setAvailableTimes([]);
       setTimeOptions([]);
       setResolvedAvailabilitySelectionKey("");
@@ -298,6 +310,7 @@ export default function FormReservationComponent({
     setResolvedAvailabilitySelectionKey(nextSelectionKey);
     setIsLoading(false);
   }, [
+    availabilityFailed,
     dataLoading,
     restaurant,
     reservationData.numberOfGuests,
@@ -434,6 +447,7 @@ export default function FormReservationComponent({
   }
 
   function handleGuestsSelect(value) {
+    if (value === reservationData.numberOfGuests) return;
     setError(null);
     setSuccessMessage("");
     setAvailableTimes([]);
@@ -454,6 +468,10 @@ export default function FormReservationComponent({
   }
 
   function handleDateChange(nextDate) {
+    if (formatReservationDateForApi(nextDate) === selectedDateKey) {
+      setShowCalendarModal(false);
+      return;
+    }
     setError(null);
     setSuccessMessage("");
     setAvailableTimes([]);
@@ -595,6 +613,16 @@ export default function FormReservationComponent({
 
       if (!res.ok) {
         const json = await res.json().catch(() => ({}));
+        if (res.status === 409 && !isWaitlistRequest && json.code !== "DAY_LOCK_LOST") {
+          setReservationData((current) => ({
+            ...current,
+            reservationTime: "",
+          }));
+          setPendingPrefilledTime("");
+          setRefreshVersion((version) => version + 1);
+          setError("Cet horaire n’est plus disponible. Veuillez choisir un autre horaire.");
+          return;
+        }
         throw new Error(json.message || "Erreur lors de la réservation");
       }
 
