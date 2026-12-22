@@ -154,13 +154,13 @@ export default function FooterComponent({ links = defaultLinks }) {
             </a>
           </p>
           <Link
-            href="/legales"
+            prefetch={false} href="/legales"
             className="text-[15px] transition-opacity hover:opacity-72"
           >
             Mentions légales
           </Link>
           <Link
-            href="/policy"
+            prefetch={false} href="/policy"
             className="text-[15px] transition-opacity hover:opacity-72"
           >
             Politique de confidentialité

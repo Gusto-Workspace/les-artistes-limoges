@@ -179,7 +179,7 @@ export default function NavComponent({
         }`}
       >
         <div className="flex items-center justify-between gap-4">
-          <Link
+          <Link prefetch={menuOpen ? undefined : false}
             href="/"
             aria-label="Les Artistes"
             onClick={() => setMenuOpen(false)}
@@ -190,7 +190,7 @@ export default function NavComponent({
               width={230}
               height={104}
               className="h-auto w-[176px]"
-              priority
+              loading="lazy"
             />
           </Link>
 
@@ -209,7 +209,7 @@ export default function NavComponent({
             const active = isActiveItem(item, router.pathname);
 
             return (
-              <Link
+              <Link prefetch={menuOpen ? undefined : false}
                 key={`${item.label}-${item.href}`}
                 href={item.href}
                 onClick={() => setMenuOpen(false)}
